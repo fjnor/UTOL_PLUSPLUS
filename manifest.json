@@ -1,2 +1,12 @@
-"matches":["https://utol.ecc.u-tokyo.ac.jp/*"]
-"js":["content.js"]
+{
+	"manifest_version": 3,
+	"name": "UTOL_PLUSPLUS",
+	"version": "0.0.1",
+	"description": "showing start/end time for left column",
+	"content_scripts": [
+		{
+			"matches": ["https://utol.ecc.u-tokyo.ac.jp/lms/timetable*"],
+			"js": ["content.js"]
+		}
+	]
+}
