@@ -7,6 +7,13 @@
 		{
 			"matches": ["https://utol.ecc.u-tokyo.ac.jp/lms/timetable*"],
 			"js": ["content.js"]
+		},
+		{
+			"matches": [
+				"https://utol.ecc.u-tokyo.ac.jp/lms/timetable*",
+				"https://utol.ecc.u-tokyo.ac.jp/course/search*"
+			],
+			"js": ["header-buttons.js"]
 		}
 	]
 }
