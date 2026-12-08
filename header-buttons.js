@@ -62,9 +62,17 @@
 	async function copyTimetableButtons(head) {
 		const hamburger = head.querySelector(".hamburger-icon");
 		if (!hamburger) return;
-		const res = await fetch("/lms/timetable", { credentials: "same-origin" });
-		if (!res.ok) return;
-		const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+		// 通信エラーや、ログイン切れで別ドメインのログイン画面へリダイレクトされたときは fetch が例外を投げる。
+		// 拡張機能のエラーとして残さず、何もせずに終える
+		let html;
+		try {
+			const res = await fetch("/lms/timetable", { credentials: "same-origin" });
+			if (!res.ok) return;
+			html = await res.text();
+		} catch {
+			return;
+		}
+		const doc = new DOMParser().parseFromString(html, "text/html");
 		const left = doc.querySelector("#page_head .btn-left");
 		if (!left) return;
 		const newLeft = document.importNode(left, true);
