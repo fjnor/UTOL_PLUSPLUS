@@ -3,6 +3,8 @@
 	"name": "UTOL_PLUSPLUS",
 	"version": "0.0.1",
 	"description": "showing start/end time for left column",
+	"key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoDEyfL7RrUfv19XZAOwj+ZFzuOn/tBYNfmHI2lrr9ekOJvYGCHqwXydbgxdgkntAw6EHT5ofoJZgotcJix9w6ydDkF9Jjslki15cgKo9UhIGB47Wh+6dO28le1wggADsnxG4WgZ4CA59OBKCmYzyjp2URrRlY3e7lrzvu5KtfJNU2FVBG692d0CzBe76zWMZwNeO+KFixa0aNaGGnI4exnoecK4P/s7V8jPERDr0UkmCc38nX271a7Lm6k5/M6hLzJQHPZyvjGOnrlQQ8HT7Q4GcIilhipdRaIKir9DO/HQOP5Aj54TOoPlcf7caZSqFrUbjPUYs9IuGb7NBMyu7vwIDAQAB",
+	"permissions": ["storage"],
 	"content_scripts": [
 		{
 			"matches": ["https://utol.ecc.u-tokyo.ac.jp/lms/timetable*"],
@@ -14,6 +16,14 @@
 				"https://utol.ecc.u-tokyo.ac.jp/course/search*"
 			],
 			"js": ["header-buttons.js"]
+		},
+		{
+			"matches": [
+				"https://utol.ecc.u-tokyo.ac.jp/lms/timetable*",
+				"https://utol.ecc.u-tokyo.ac.jp/lms/course*"
+			],
+			"js": ["course-memo.js"],
+			"css": ["course-memo.css"]
 		}
 	]
 }
