@@ -20,7 +20,7 @@
 		{
 			"matches": [
 				"https://utol.ecc.u-tokyo.ac.jp/lms/timetable*",
-				"https://utol.ecc.u-tokyo.ac.jp/lms/course*"
+				"https://utol.ecc.u-tokyo.ac.jp/lms/course?*"
 			],
 			"js": ["course-memo.js"],
 			"css": ["course-memo.css"]

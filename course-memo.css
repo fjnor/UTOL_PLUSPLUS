@@ -2,12 +2,11 @@
  * UTOL_PLUSPLUS: Course Memo styles
  * ========================================================= */
 
-/* Timetable course header: anchor for hover-only edit button */
 .timetable-course-top-btn.utolpp-has-memo-btn {
 	position: relative;
 }
 
-/* Small edit button in timetable course header (visible on hover / editing) */
+/* 時間割セル右上の編集ボタン（ホバー・編集中のみ表示） */
 .utolpp-memo-trigger {
 	position: absolute;
 	top: 4px;
@@ -47,14 +46,13 @@
 	display: block;
 }
 
-/* Memo display card in timetable cell (matches a.task flat Bootstrap 4 alert palette) */
+/* 時間割セル内のメモカード（a.task の配色に合わせる） */
 .utolpp-memo-card {
 	display: block;
 	font-size: 13px;
 	line-height: 1.35;
 	color: #0c5460;
 	background-color: #d1ecf1;
-	border: none;
 	border-radius: 8px;
 	padding: 8px;
 	margin: 4px 0;
@@ -70,7 +68,7 @@
 	background-color: #bee5eb;
 }
 
-/* Inline editor inside timetable cell */
+/* 時間割セル内のインラインエディタ */
 .utolpp-memo-editor {
 	margin: 4px 0;
 	padding: 6px;
@@ -82,6 +80,7 @@
 
 .utolpp-memo-textarea {
 	width: 100%;
+	min-width: 0;
 	min-height: 28px;
 	max-height: 66px;
 	padding: 4px 6px;
@@ -92,6 +91,7 @@
 	background-color: #fff;
 	border: 1px solid #bee5eb;
 	border-radius: 4px;
+	field-sizing: content;
 	resize: vertical;
 	overflow-y: auto;
 	box-sizing: border-box;
@@ -106,15 +106,16 @@
 .utolpp-memo-actions {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	margin-top: 6px;
 	flex-wrap: wrap;
 }
 
 .utolpp-memo-btn {
+	font-family: inherit;
 	font-size: 12px;
 	line-height: 1;
-	padding: 5px 10px;
+	padding: 4px 8px;
 	border-radius: 4px;
 	border: 1px solid #ccc;
 	background-color: #fff;
@@ -140,14 +141,13 @@
 	margin-left: auto;
 	color: #b02a37;
 	border-color: #e5b4b8;
-	background-color: #fff;
 }
 
 .utolpp-memo-btn-delete:hover {
 	background-color: #fdf0f1;
 }
 
-/* Course page inline memo inside .course-title-header */
+/* 科目ページのヘッダー内メモ */
 @media (min-width: 481px) {
 	.utolpp-course-title-header {
 		display: flex;
@@ -170,7 +170,7 @@
 	flex: 1 1 240px;
 	min-width: 180px;
 	max-width: 420px;
-	border-top: 2px solid #D6DADB;
+	border-top: 2px solid #d6dadb;
 	padding: 8px 12px;
 	display: flex;
 	align-items: center;
@@ -229,7 +229,13 @@
 	color: #5c7c89;
 }
 
+.utolpp-course-memo-status.is-error {
+	color: #b02a37;
+	font-weight: 600;
+}
+
 .utolpp-course-memo-clear {
+	font-family: inherit;
 	font-size: 11px;
 	line-height: 1.2;
 	padding: 1px 6px;
@@ -244,6 +250,10 @@
 	background-color: #fdf0f1;
 }
 
+.utolpp-course-memo-clear[hidden] {
+	display: none;
+}
+
 .utolpp-course-memo-textarea {
 	min-height: 27px;
 	max-height: 62px;
@@ -253,7 +263,7 @@
 }
 
 .utolpp-memo-error {
-	margin-top: 6px;
+	margin-top: 4px;
 	font-size: 12px;
 	line-height: 1.3;
 	color: #b02a37;
@@ -261,9 +271,4 @@
 
 .utolpp-memo-error:empty {
 	display: none;
-}
-
-.utolpp-course-memo-status.is-error {
-	color: #b02a37;
-	font-weight: 600;
 }
