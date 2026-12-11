@@ -81,7 +81,7 @@ UTOL_PLUSPLUS/
 │   └── phase0-dom-notes.md     # Phase 0 実ページ調査メモ
 ├── extension/                  # Chrome に読み込む拡張機能本体
 │   ├── manifest.json           # 現行の "key" を維持 + Service Worker (bridge.js) / popup / host_permissions / alarms
-│   ├── content.js              # 既存機能（時間割の開始・終了時刻表示）
+│   ├── period-times.js         # 既存機能（時間割の開始・終了時刻表示）
 │   ├── header-buttons.js       # 既存機能（ヘッダー検索・時間割ボタン）
 │   ├── course-memo.js          # 既存機能（科目メモ: chrome.storage.sync の `memo:<courseId>`）
 │   ├── course-memo.css         # 既存機能（科目メモ用スタイル）
