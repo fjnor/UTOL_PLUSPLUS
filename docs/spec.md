@@ -1,10 +1,11 @@
-# UTOL AI 連携基盤 仕様書（v1.3）
+# UTOL AI 連携基盤 仕様書（v1.4）
 
 > **改訂履歴**
 > - **v1.0**: 初版仕様確定（4 層アーキテクチャ、Bridge + Standalone、MCP / CLI / Remote MCP、Phase 0〜3 ロードマップ）
 > - **v1.1**: Phase 0 実ページ調査（[docs/phase0-dom-notes.md](./phase0-dom-notes.md)）の実測結果を反映（Quill Delta JSON、GET 限定 Allowlist 10 パス、教材 2 段階 DL / 課題 1 段階 DL、`opaqueredirect` 2 段検知、HTTP 200 `SystemError`、`utol_get_announcement` 追加）
 > - **v1.2**: Claude との共同レビュー結果を反映（`new URL()` 正規化後 Allowlist＋クエリスキーマ＋名前付き Bridge 操作、DL パス末尾のパストラバーサル防止、DOM 隣接＋JS AST による Quill 抽出、双方向 HMAC 認証＋Origin/Host 検証のローカル脅威モデル、ホワイトリスト型 PII 出力制御、UUID ベース `attachmentRef`、バイナリチャンク WS 転送、Phase 1 先行スパイク項目）
 > - **v1.3**: 追加セキュリティレビュー指摘を反映（ストリーム累計バイト数による 100MB 上限強制＋fetch 中断、HMAC-SHA256 ハンドシェイクの暗号学的固定長 nonce・一回限り消費・有効期限・定時間比較、URL 組立前のパスセグメント検証＋組立後の正規化済み Allowlist 2 段階検証）
+> - **v1.4**: Claude / Antigravity / GitHub Copilot の 3 者レビューを反映（ロードマップを実環境検証・利用価値順へ再編し Markdown コピー補助を Phase 1d へ前倒し、Remote MCP と StandaloneFetcher を条件付き化、MCP 応答の軽量化、日本語 PDF の CMap 指定、Allowlist 二重定義の一致テスト、WSL2 向けトークン固定化、`utol doctor` 追加）
 
 ---
 
@@ -66,7 +67,7 @@ UTOL（東京大学 LMS: `https://utol.ecc.u-tokyo.ac.jp`）上のコース情�
    * デーモンは `127.0.0.1` のみに bind する（`0.0.0.0` への bind は厳禁）。
    * ポートは既定の固定ポート（例: `19283`、拡張ポップアップおよび設定で変更可）を使用する。
    * 起動中デーモンのメタ情報（`port`, `pid`, `tokenHash`）を `~/.utol-ai/daemon.json` に書き出し、`utol-mcp` / `utol` CLI は既存デーモンが生存していれば再利用し、未起動時のみ排他ロック＋stale PID 判定付きで自動起動（Windows は `detached: true`, `windowsHide: true`）する。
-   * **WSL2 ↔ Windows 混在構成**: WSL2 と Windows では `~` が異なるため、環境変数 `UTOL_DAEMON_URL` / `UTOL_CONFIG_DIR` で接続先デーモンを明示指定可能とし、二重起動によるポート競合を防ぐ。
+   * **WSL2 ↔ Windows 混在構成**: WSL2 と Windows では `~` が異なるため、環境変数 `UTOL_DAEMON_URL` / `UTOL_CONFIG_DIR` で接続先デーモンを明示指定可能とし、二重起動によるポート競合を防ぐ。`UTOL_DAEMON_URL` と併用する `UTOL_DAEMON_TOKEN`（ローカル API トークン）はデーモン再起動後も変わらないよう永続化（`0600`）または設定ディレクトリ共有で解決し、固定の環境変数設定で再接続できるようにする（Phase 1c）。
 
 ---
 
@@ -77,7 +78,8 @@ Chrome に「パッケージ化されていない拡張機能」として読み�
 ```text
 UTOL_PLUSPLUS/
 ├── docs/
-│   ├── spec.md                 # 本仕様書（v1.3）
+│   ├── spec.md                 # 本仕様書（v1.4）
+│   ├── implementation-plan.md  # 段階別の作業計画とゲート
 │   └── phase0-dom-notes.md     # Phase 0 実ページ調査メモ
 ├── extension/                  # Chrome に読み込む拡張機能本体
 │   ├── manifest.json           # 現行の "key" を維持 + Service Worker (bridge.js) / popup / host_permissions / alarms
@@ -154,7 +156,7 @@ UTOL_PLUSPLUS/
 
 ## 5. MCP ツール / CLI インターフェース仕様
 
-すべてのツール・コマンドは **構造化 JSON + Markdown 本文** を基本とし、CLI は `--format md | json` で出力形式を切り替えられる。本文 Markdown には適切な上限長と打ち切り表示を設ける。また、UTOL から取得した教員作成文・掲示物等は AI にとって**信頼できない外部入力**であるため、ツール応答メタデータに外部コンテンツ由来であることを明示する。
+すべてのツール・コマンドは **構造化 JSON + Markdown 本文** を基本とし、CLI は `--format md | json` で出力形式を切り替えられる。ただし MCP 応答では AI のコンテキスト消費を抑えるため、Markdown 全文と JSON 全文を同じテキストに重複して入れず、既定は Markdown 本文のみとし、構造化データは `structuredContent` または明示要求時にのみ返す。本文 Markdown には適切な上限長と打ち切り表示を設ける。また、UTOL から取得した教員作成文・掲示物等は AI にとって**信頼できない外部入力**であるため、ツール応答メタデータに外部コンテンツ由来であることを明示する。
 
 ### 5.1 ツール / コマンド一覧（全 10 ツール）
 
@@ -214,6 +216,7 @@ UTOL_PLUSPLUS/
 * **ローカルキャッシュ保存先**: `~/.utol-ai/cache/attachments/<courseId>/<hash>_<sanitizedFilename>`（`<hash>` は `objectName` の SHA-256 先頭 16 桁）
 * **PDF**:
   * `pdfjs-dist` 等を用いてページ単位でテキストを抽出する。
+  * 日本語の CID フォントを使う講義 PDF でテキストが欠落・文字化けしないよう、`getDocument` に `cMapUrl` / `cMapPacked: true` と標準フォントデータの場所を必ず指定する。
   * 初回取得時はメタ情報（ファイル名・総ページ数・ファイルサイズ・ローカル保存パス）＋先頭チャンク（目安 15,000 文字）を返し、`pageStart` / `pageEnd`（CLI では `--pages`）指定で段階取得できる。
   * 抽出テキストが極端に少ない場合はスキャン PDF の可能性を検知して明示する。
 * **画像（添付画像・問題内埋め込み画像）**:
@@ -252,6 +255,8 @@ UTOL では閲覧と提出が同一パス（`/lms/course/report/submission`）�
 | `/lms/course/examination/takeresult` | `idnumber`（必須）, `examinationId` (`^\d{1,10}$`, 必須) | 受験済みテスト結果閲覧（コース HTML の実在 `href` 駆動） |
 
 *(※ `/lms/material` は 200KB 超の大型一覧であり Phase 1 では不要なため、初期 Allowlist からは外し、必要性が明確になった場合のみ追加する。)*
+
+* **二重定義の一致保証**: 上記の検証は `packages/core` と `extension/allowlist-guard.js` の双方に実装されるため、同一のテストケース（許可・拒否の両方）を両実装に流す一致テストを置き、片方だけの変更で規則がずれないようにする。
 
 * **明示的禁止対象（Allowlist 外として遮断）**:
   * 全 `POST`（`/lms/course/report/submission`, `/lms/task`, `/lms/task/changeNoSubmission`, `/lms/coursetop/enrollpaticipant`, `/lms/coursetop/unenrolment`, `/consent/consent/check`, `/login` ほか）
@@ -294,29 +299,48 @@ UTOL では閲覧と提出が同一パス（`/lms/course/report/submission`）�
 
 ## 8. 開発ロードマップ
 
+> v1.4 で「技術レイヤー順」から「**実環境での検証と利用価値の順**」へ並べ替えた。段階ごとの作業内容と進む条件（ゲート）の詳細は [docs/implementation-plan.md](./implementation-plan.md) を正とする。個人利用（パッケージ化されていない拡張）を前提とし、他の学生へ配布する場合は優先順位を見直す。
+
 ### Phase 0: UTOL 実ページ構造調査（✅ 完了）
 * 実 UTOL アカウント＋Claude in Chrome で全主要ページの生 HTML・ネットワーク仕様を調査し、[docs/phase0-dom-notes.md](./phase0-dom-notes.md) に記録完了。
-* 未確認ケース（Quill `image` / `formula` op、提出済み課題の表示構造、掲示板・出席・コース内メッセージ）は Phase 1〜2 の実運用で実例が出たタイミングで随時補完する。
+* 未確認ケース（Quill `image` / `formula` op、提出済み課題の表示構造、掲示板・出席・コース内メッセージ）は実例が出たタイミングで随時補完する。
 
 ### Phase 1: MVP（ローカル基盤）
-#### Phase 1 先行スパイク（実装着手直後に最優先検証する 4 項目）
-1. **MV3 Service Worker Cookie 送信確認**: `host_permissions` 付き SW から `fetch(..., { credentials: "include", redirect: "manual" })` で UTOL セッション Cookie が確実に送られるか（SameSite / Partitioned 属性の影響確認）。
-2. **DL パス固定名確認**: `/lms/course/material/setfiledown/file?...` および `/lms/course/report/submission_download/file?...` のように固定パス名で DL 可能か確認（可能なら信頼できないファイル名を URL パスへ一切入れずに済む）。
-3. **課題詳細 GET と提出フォームの非干渉確認**: ブラウザで課題提出画面を開いた状態で裏から `GET /lms/course/report/submission` を実行しても、開いているフォームの `_cid` / `_csrf` が無効化されないか確認。
-4. **`extension/` 移行時の `chrome.storage.sync` 保持確認**: バックアップの上で `"key"` 維持による ID 同一性と科目メモ残存を確認。
+9 ツール分の実装（`packages/{core,daemon,mcp,cli}`、`extension/bridge.js` ほか）は先行して書き上がっているため、Phase 1 の残りは**新規実装ではなく実 UTOL での検証と修正**が中心となる。ユニットテストが通っていても、実 UTOL で確認するまでは完了扱いにしない。ローカル Bridge の双方向 HMAC・Origin 検証は Phase 1 から必須とする（§7.2）。
 
-#### Phase 1 本実装
-1. 既存拡張を `extension/` へ移行し、`bridge.js`（名前付き操作 + 双方向 HMAC + バイナリチャンク転送 + 20 秒 ping）と `popup.html/.js` を追加。
-2. `packages/core`: 正規化後 Allowlist ガード、生 HTML パーサー（`cheerio`/`linkedom`）＋ Quill AST 抽出（`acorn`）、`SystemError`/`opaqueredirect` 検知、ホワイトリスト型 PII 出力、UUID ベース `attachmentRef`、PDF ページ単位抽出＆キャッシュ。
-3. `packages/daemon`: 単一デーモン管理（`daemon.json`）、WS Bridge（Origin 検証＋HMAC）、並列数制限・スロットリング・TTL キャッシュ・監査ログ。
-4. `packages/mcp`（stdio）＆ `packages/cli`（`utol` コマンド、デーモン自動起動付き）。
+#### 1a. スパイク検証と現状のコミット
+* 現状の Phase 1 実装を基準点としてコミットする。
+* 以下 4 項目を検証し、合否・Chrome バージョン・OS・日時・観測したステータス／ヘッダー・NG 時の対処を `phase0-dom-notes.md` に記録する（スパイク 1 が NG の場合は Bridge 方式を再設計する）。
+  1. **MV3 Service Worker Cookie 送信確認**: `host_permissions` 付き SW から `fetch(..., { credentials: "include", redirect: "manual" })` で UTOL セッション Cookie が確実に送られるか（SameSite / Partitioned 属性の影響確認）。
+  2. **DL パス固定名確認**: `/lms/course/material/setfiledown/file?...` および `/lms/course/report/submission_download/file?...` のように固定パス名で DL 可能か確認（可能なら信頼できないファイル名を URL パスへ一切入れずに済む）。
+  3. **課題詳細 GET と提出フォームの非干渉確認**: ブラウザで課題提出画面を開いた状態で裏から `GET /lms/course/report/submission` を実行しても、開いているフォームの `_cid` / `_csrf` が無効化されないか確認。
+  4. **`extension/` 移行時の `chrome.storage.sync` 保持確認**: バックアップの上で `"key"` 維持による ID 同一性と科目メモ残存を確認。
+* スパイク 2 の結果で DL パス組立を確定し、`packages/core` と `extension/allowlist-guard.js` の Allowlist 一致テストを追加する（§7.1）。
 
-### Phase 2: 受動タブ読取 ＆ 独立動作
+#### 1b. 縦切り E2E（一覧系）と実 HTML での補強
+* `utol_status` → `utol_list_courses` → `utol_list_tasks` を CLI と stdio MCP から実 UTOL データで動作させる。
+* 取得した生 HTML を匿名化して実フィクスチャ化し、パーサーテストに追加する。
+* MCP 応答を軽量化する（§5 冒頭）。
+* 1 週間の日常利用で失敗を記録し、パーサー・フィクスチャへ反映する。
+
+#### 1c. 詳細系・添付 PDF の実地確認と `utol doctor`
+* 詳細系ツールと `utol_get_attachment` を実 UTOL で検証する（課題詳細はキャッシュせず GET のみ、スパイク 3 の結果に従う）。
+* 日本語 PDF 向けに CMap を設定する（§6.2）。
+* `utol doctor`（実 UTOL スモークテスト＋実フィクスチャとの構造差分報告）を追加し、UTOL 側の HTML 変更を早期検知する。
+* WSL2 ↔ Windows 構成でのトークン固定化（§2）と、各 MCP クライアントへの登録・ペアリング・stale PID 復帰手順の文書化。
+
+#### Phase 1 完了条件
+* `utol_read_active_tab` 以外の 9 ツールが stdio MCP と CLI の双方から実 UTOL に対して動作し、`utol doctor` が通り、既存機能（時間割時刻表示・ヘッダーボタン・科目メモ）が壊れていないこと。
+
+#### 1d. 拡張からのワンクリック Markdown コピー／添付保存（旧 Phase 3 から前倒し）
+* Custom MCP 非対応の Web チャット（ChatGPT / Claude.ai 等）への最も低コスト・低リスクな対応経路として、Remote MCP より先に実装する。Claude Desktop はローカル MCP をそのまま利用できる。
+
+### Phase 2: 受動タブ読取（＋ Standalone は条件付き）
 * `utol_read_active_tab`（`extension/active-tab-reader.js`：`scripting` / `activeTab` 権限追加、URL Allowlist＋注入要素・hidden input 除去のホワイトリスト抽出）。
-* `StandaloneFetcher`（`utol login` による初回ブラウザ認証＋OS キーチェーン／暗号化ファイル保存、3xx 検知＋リダイレクト先 Allowlist 検証）。
 * 提出済み課題の提出物/フィードバック表示・埋め込み画像/数式の補完対応。
+* `StandaloneFetcher` は、1b〜1c の利用中に UTOL セッションの実寿命と「Chrome 不在時に使いたい場面」を計測し、必要性が確認された場合のみ実装する（`utol login` による初回ブラウザ認証＋OS キーチェーン／暗号化ファイル保存、3xx 検知＋リダイレクト先 Allowlist 検証）。作らない場合も判断と根拠を記録する。
 
-### Phase 3: Web チャット向け Remote MCP
+### Phase 3: Web チャット向け Remote MCP（オプトイン・保留）
+* **着手条件**: 1d のコピー補助とローカル MCP では不足する具体的な必要が生じた場合のみ。LMS セッションへの入口を外部に開くため、本計画で最もリスクが高い。
 * `utol-daemon` への Streamable HTTP + OAuth 2.1 + PKCE（ローカル同意フロー・スコープ制限付き）実装。
-* Cloudflare Tunnel / Tailscale Funnel 連携、`popup.html` 上の Kill Switch 整備。
-* Custom MCP 非対応 Web チャット向けのワンクリック Markdown コピー／添付保存補助。
+* Cloudflare Tunnel / Tailscale Funnel 連携、`popup.html` 上の Kill Switch 整備、Remote 既定スコープ制限（§7.4）。
